@@ -103,7 +103,6 @@ export async function getPlan(courseId: string) {
 
 const updatePlanInputSchema = z.object({
   planId: z.string().uuid(),
-  planData: planDataSchema,
   professorNotes: z.string().optional(),
 })
 
@@ -113,9 +112,13 @@ export async function updatePlan(
   professorNotes?: string
 ) {
   try {
-    const parsed = updatePlanInputSchema.safeParse({ planId, planData, professorNotes })
+    const parsed = updatePlanInputSchema.safeParse({ planId, professorNotes })
     if (!parsed.success) {
       return { success: false as const, error: parsed.error.issues[0].message }
+    }
+    const parsedPlan = planDataSchema.safeParse(planData)
+    if (!parsedPlan.success) {
+      return { success: false as const, error: parsedPlan.error.issues[0].message }
     }
 
     const { user } = await getAuthUser()
@@ -138,9 +141,9 @@ export async function updatePlan(
       return { success: false as const, error: 'Plan can only be edited in draft status' }
     }
 
-    const updateData: Record<string, unknown> = { plan_data: parsed.data.planData }
-    if (professorNotes !== undefined) {
-      updateData.professor_notes = professorNotes
+    const updateData: Record<string, unknown> = { plan_data: parsedPlan.data }
+    if (parsed.data.professorNotes !== undefined) {
+      updateData.professor_notes = parsed.data.professorNotes
     }
 
     const { error: updateError } = await admin
